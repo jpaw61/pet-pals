@@ -10,7 +10,7 @@
   body{touch-action:none;user-select:none;-webkit-user-select:none}
   canvas{display:block;width:100vw;height:100vh}
   .panel{position:fixed;background:#fffdf7;border-radius:16px;box-shadow:0 4px 14px #0003;padding:10px 12px}
-  #stats{top:10px;left:10px;width:190px;font-size:13px}
+  #stats{top:10px;left:10px;width:210px;font-size:13px}
   #stats b{font-size:15px}
   .bar{display:flex;align-items:center;gap:6px;margin-top:5px}
   .bar span{width:58px}
@@ -75,7 +75,7 @@ const PETS = {dog:['🐶','Puppy','Biscuit'], cat:['🐱','Kitten','Mochi'], bun
 // what the shop sells for your pet to wear: [icon, name, price, slot]
 const WEAR = {hat:['🎉','Party hat',30,'head'], crown:['👑','Crown',80,'head'], cowboy:['🤠','Cowboy hat',45,'head'], flower:['🌸','Flower',12,'head'],
   shades:['🕶️','Sunglasses',35,'face'], bow:['🎀','Bow tie',20,'neck'], collar:['📿','Gold collar',25,'neck'], cape:['🦸','Super cape',60,'back']};
-const fresh = () => ({kind:'dog', name:'Biscuit', tummy:70, happy:70, energy:90, potty:20, clean:100, coins:20, treats:2, own:[], wear:{}, pets:[], started:false});
+const fresh = () => ({kind:'dog', name:'Biscuit', tummy:70, happy:70, energy:90, potty:20, clean:100, coins:20, treats:2, food:1, own:[], wear:{}, pets:[], started:false});
 let S = fresh();
 const me = {x:470, y:420, face:1}, pet = {x:420, y:430, face:1};
 let target = null, keys = {}, poops = [], hearts = [], ball = null, trick = 0, napping = 0, bath = 0, tug = 0, balls = 0, box_open = false, toy = null, here = '', step = 0, toastT;
@@ -104,9 +104,10 @@ const ACT = {
     if (here === 'home' || here === 'cafe' || here === 'shop') return toast('Not inside! Walk outside first.');
     if (S.potty < 25) return toast(S.name + " doesn't need to go yet.");
     poops.push({x:pet.x - 22*pet.face, y:pet.y + 10}); S.potty = 0; change({happy:10}); toast('Good ' + S.name + '! Now clean it up.'); }],
-  scoop: [() => S.own.includes('bags') ? '🛍️ Bag it up' : '🔒 Bag it up', () => { const i = nearPoop(); if (i < 0) return; if (!S.own.includes('bags')) return toast('Buy poop bags at the Pet Shop first!'); poops.splice(i, 1); change({coins:5, happy:2}); toast('All bagged up! +5 coins'); }],
+  scoop: [() => S.own.includes('bags') ? '🛍️ Bag it up' : '🔒 Bag it up', () => { const i = nearPoop(); if (i < 0) return; if (!S.own.includes('bags')) return toast('Buy poop bags at the Pet Shop first!'); poops.splice(i, 1); change({coins:5, happy:2}); toast('All bagged up! +5 coins'); maybeLose('bags', 'poop bags'); }],
   pup:   ['🥤 Puppuccino (8)', () => { if (!pay(8)) return; change({happy:25, tummy:12, potty:20}); love(10); toast(S.name + ' got whipped cream all over their nose!'); }],
-  food:  ['🍖 Dinner', () => { change({tummy:40, potty:28}); toast('Munch munch munch!'); }],
+  food:  [() => '🍖 Dinner (🥫' + S.food + ')', () => { if (!S.food) return toast('No pet food! Buy some at the Pet Shop.'); S.food--; change({tummy:40, potty:28}); toast('Munch munch munch!'); }],
+  kibble: [() => '🥫 3 cans of pet food 🪙8 (have ' + S.food + ')', () => { if (!pay(8)) return; S.food += 3; draw_stats(); save(); toast('You got 3 cans of pet food!'); }],
   nap:   ['😴 Nap', () => { napping = 3; toast('Zzz...'); }],
   bath:  ['🛁 Bath time', () => { if (ball) return; bath = 1; const p = PLACES[0]; pet.x = p.x + p.w/2; pet.y = p.y + p.h - 50; me.x = pet.x - 70; me.y = pet.y; me.face = 1; toast('Tap Scrub until ' + S.name + ' is sparkly!'); }],
   scrub: ['🧽 Scrub!', () => { bath++; S.clean = clamp(S.clean + 20); for (let i = 0; i < 6; i++) hearts.push({x:pet.x + Math.random()*60-30, y:pet.y - Math.random()*30, t:1.2, e:'🫧'});
@@ -166,8 +167,13 @@ Object.entries(PETS).forEach(([k,[e,label,def]]) => ACT['pet_' + k] = [() => { c
   ACT['snack' + i] = [e + ' ' + name + ' 🪙' + price, () => { if (!pay(price)) return; change({tummy, happy, potty:8}); love(4); toast(S.name + ' gobbles the ' + name.toLowerCase() + '!'); }]);
 let page = '';
 const PAGES = {wear:Object.keys(WEAR).map(i => 'wear_' + i), adopt:Object.keys(PETS).map(k => 'pet_' + k), snacks:[0,1,2,3,4].map(i => 'snack' + i)};
-const MENU = {'':['toys','fetch','pet','tug','trick','potty'], home:['toys','bath','food','nap','pet','belly'], cafe:['pup','pet','trick'], park:['toys','fetch','tug','pet','belly','trick','potty'], shop:['wear','adopt','snacks','buy_bags','buy_ball','buy_rope','treat','pet']};
+const MENU = {'':['toys','fetch','pet','tug','trick','potty'], home:['toys','bath','food','nap','pet','belly'], cafe:['pup','pet','trick'], park:['toys','fetch','tug','pet','belly','trick','potty'], shop:['wear','adopt','snacks','buy_bags','buy_ball','buy_rope','kibble','treat','pet']};
 
+// bought gear has a 1 in 4 chance of getting lost each time it is used
+function maybeLose(id, what){
+  if (Math.random() >= .25) return false;
+  S.own = S.own.filter(x => x !== id); save(); toast('Oh no, you lost the ' + what + '! Buy a new one at the Pet Shop.'); return true;
+}
 function nearPoop(){ return poops.findIndex(p => Math.hypot(p.x - me.x, p.y - me.y) < 80); }
 let menuKey = '';
 function buttons(){
@@ -182,7 +188,7 @@ function buttons(){
 }
 function draw_stats(){
   const bar = (l, v, c) => `<div class="bar"><span>${l}</span><i><em style="width:${v}%;background:${c}"></em></i></div>`;
-  $('stats').innerHTML = `<b></b> · 🪙 ${Math.floor(S.coins)} · 🦴 ${S.treats}` + bar('Tummy', S.tummy, '#ff9f43') + bar('Happy', S.happy, '#ff6b8a') +
+  $('stats').innerHTML = `<b></b> · 🪙 ${Math.floor(S.coins)} · 🦴 ${S.treats} · 🥫 ${S.food}` + bar('Tummy', S.tummy, '#ff9f43') + bar('Happy', S.happy, '#ff6b8a') +
     bar('Energy', S.energy, '#4aa8ff') + bar('Potty', S.potty, '#b07d48') + bar('Clean', S.clean, '#3ccfc0');
   $('stats').querySelector('b').textContent = S.name;
 }
@@ -193,7 +199,7 @@ function update(dt){
   if (target) { const tx = target.x + cam.x - me.x, ty = target.y + cam.y - me.y; if (Math.hypot(tx,ty) > 8) { dx = tx; dy = ty; } }
   if (bath || tug || toy) { dx = dy = 0; }
   if (toy) { toy.t -= dt; if (toy.t <= 0) toy = null; }
-  if (tug) { tug = Math.max(0, tug - dt); if (!tug) { love(5); toast(S.name + ' wins!'); } }
+  if (tug) { tug = Math.max(0, tug - dt); if (!tug) { love(5); toast(S.name + ' wins!'); maybeLose('rope', 'tug rope'); } }
   if (napping) { dx = dy = 0; napping = Math.max(0, napping - dt); S.energy = clamp(S.energy + 25*dt); if (!napping) toast(S.name + ' woke up full of energy!'); }
   const len = Math.hypot(dx, dy), moving = len > 0;
   if (moving) {
@@ -212,7 +218,7 @@ function update(dt){
     if (Math.abs(px) > 2) pet.face = Math.sign(px);
   } else if (ball && ball.f >= 1) {
     if (!ball.got) ball.got = true;
-    else { ball = null; change({happy:14, energy:-10, tummy:-4, clean:-8, coins:3}); love(6); toast('Good fetch! +3 coins'); }
+    else { const wasBall = ['🎾','⚽','🏀','🏈','🥎'].includes(ball.e); ball = null; change({happy:14, energy:-10, tummy:-4, clean:-8, coins:3}); love(6); toast('Good fetch! +3 coins'); if (wasBall) maybeLose('ball', 'ball'); }
   }
   S.tummy = clamp(S.tummy - .35*dt); S.happy = clamp(S.happy - (S.tummy < 20 || S.clean < 30 || S.potty > 90 ? .8 : .2)*dt);
   S.potty = clamp(S.potty + .45*dt); S.clean = clamp(S.clean - .1*dt);
