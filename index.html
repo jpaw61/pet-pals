@@ -213,8 +213,8 @@ function update(dt){
   if (ball) { goal = ball.got ? me : ball; gap = ball.got ? 45 : 8; if (ball.f < 1) ball.f = Math.min(1, ball.f + dt*1.8); }
   const px = goal.x - pet.x, py = goal.y - pet.y, d = Math.hypot(px, py);
   if (bath || tug || toy) { /* pet stays put */ }
-  else if (d > gap && !napping) {
-    const sp = Math.min(d - gap, (S.energy < 10 ? 140 : 290)*dt); pet.x += px/d*sp; pet.y += py/d*sp;
+  else if (d > gap + .5 && !napping) {
+    const sp = Math.min(d - gap, (S.energy < 10 && d < 150 ? 140 : 290)*dt); pet.x += px/d*sp; pet.y += py/d*sp;
     if (Math.abs(px) > 2) pet.face = Math.sign(px);
   } else if (ball && ball.f >= 1) {
     if (!ball.got) ball.got = true;
@@ -463,7 +463,7 @@ function draw(t){
   for (const p of poops) emoji('💩', p.x, p.y+8, 24);
   if (ball && !ball.got) emoji(ball.e, ball.fx + (ball.x-ball.fx)*ball.f, ball.fy + (ball.y-ball.fy)*ball.f + 8 - Math.sin(ball.f*Math.PI)*90, 26);
   g.strokeStyle = '#d63031'; g.lineWidth = 3;
-  if (!ball && !tug && !here) { g.beginPath(); g.moveTo(me.x+me.face*14, me.y-6); g.quadraticCurveTo((me.x+pet.x)/2, Math.max(me.y,pet.y)+22, pet.x+pet.face*8, pet.y); g.stroke(); }
+  if (!tug && !here) { g.beginPath(); g.moveTo(me.x+me.face*14, me.y-6); g.quadraticCurveTo((me.x+pet.x)/2, Math.max(me.y,pet.y)+22, pet.x+pet.face*8, pet.y); g.stroke(); }
   if (pet.y < me.y) { drawPet(t); drawMe(t); } else { drawMe(t); drawPet(t); }
   if (bath) { box(pet.x-45, pet.y, 90, 32, 14, '#ffffff'); box(pet.x-45, pet.y, 90, 7, 3, '#6fc9ff'); for (let i = 0; i < 7; i++) oval(pet.x-36+i*12, pet.y+Math.sin(t*3+i)*3, 8, 8, '#e8f8ff'); }
   if (tug) { const sh = Math.sin(t*25)*4; g.strokeStyle = '#8d6e47'; g.lineWidth = 6; g.beginPath(); g.moveTo(me.x+me.face*14+sh, me.y-6); g.lineTo(pet.x+pet.face*28+sh, pet.y-6); g.stroke(); }
