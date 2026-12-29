@@ -75,7 +75,7 @@ const PETS = {dog:['🐶','Puppy','Biscuit'], cat:['🐱','Kitten','Mochi'], bun
 // what the shop sells for your pet to wear: [icon, name, price, slot]
 const WEAR = {hat:['🎉','Party hat',30,'head'], crown:['👑','Crown',80,'head'], cowboy:['🤠','Cowboy hat',45,'head'], flower:['🌸','Flower',12,'head'],
   shades:['🕶️','Sunglasses',35,'face'], bow:['🎀','Bow tie',20,'neck'], collar:['📿','Gold collar',25,'neck'], cape:['🦸','Super cape',60,'back']};
-const fresh = () => ({kind:'dog', name:'Biscuit', tummy:70, happy:70, energy:90, potty:20, clean:100, coins:20, own:[], wear:{}, pets:[], started:false});
+const fresh = () => ({kind:'dog', name:'Biscuit', tummy:70, happy:70, energy:90, potty:20, clean:100, coins:20, bags:3, own:[], wear:{}, pets:[], started:false});
 let S = fresh();
 const me = {x:470, y:420, face:1}, pet = {x:420, y:430, face:1};
 let target = null, keys = {}, poops = [], hearts = [], ball = null, trick = 0, napping = 0, bath = 0, tug = 0, balls = 0, box_open = false, toy = null, here = '', step = 0, toastT;
@@ -104,7 +104,8 @@ const ACT = {
     if (here === 'home' || here === 'cafe' || here === 'shop') return toast('Not inside! Walk outside first.');
     if (S.potty < 25) return toast(S.name + " doesn't need to go yet.");
     poops.push({x:pet.x - 22*pet.face, y:pet.y + 10}); S.potty = 0; change({happy:10}); toast('Good ' + S.name + '! Now clean it up.'); }],
-  scoop: ['🛍️ Clean it up', () => { const i = nearPoop(); if (i < 0) return; poops.splice(i, 1); change({coins:5, happy:2}); toast('Thanks for cleaning up! +5 coins'); }],
+  scoop: [() => S.bags ? '🛍️ Bag it up (' + S.bags + ' left)' : '🛍️ No bags left!', () => { const i = nearPoop(); if (i < 0) return; if (!S.bags) return toast('You need a poop bag! Get more at the Pet Shop.'); poops.splice(i, 1); S.bags--; change({coins:5, happy:2}); toast('All bagged up! +5 coins'); }],
+  bags:  [() => '🛍️ 5 poop bags 🪙5 (have ' + S.bags + ')', () => { if (!pay(5)) return; S.bags += 5; save(); toast('You got 5 poop bags!'); }],
   pup:   ['🥤 Puppuccino (8)', () => { if (!pay(8)) return; change({happy:25, tummy:12, potty:20}); love(10); toast(S.name + ' got whipped cream all over their nose!'); }],
   food:  ['🍖 Dinner', () => { change({tummy:40, potty:28}); toast('Munch munch munch!'); }],
   nap:   ['😴 Nap', () => { napping = 3; toast('Zzz...'); }],
@@ -161,7 +162,7 @@ Object.entries(PETS).forEach(([k,[e,label,def]]) => ACT['pet_' + k] = [() => { c
   ACT['snack' + i] = [e + ' ' + name + ' 🪙' + price, () => { if (!pay(price)) return; change({tummy, happy, potty:8}); love(4); toast(S.name + ' gobbles the ' + name.toLowerCase() + '!'); }]);
 let page = '';
 const PAGES = {wear:Object.keys(WEAR).map(i => 'wear_' + i), adopt:Object.keys(PETS).map(k => 'pet_' + k), snacks:[0,1,2,3,4].map(i => 'snack' + i)};
-const MENU = {'':['toys','fetch','pet','tug','trick','potty'], home:['toys','bath','food','nap','pet','belly'], cafe:['pup','pet','trick'], park:['toys','fetch','tug','pet','belly','trick','potty'], shop:['wear','adopt','snacks','treat','pet']};
+const MENU = {'':['toys','fetch','pet','tug','trick','potty'], home:['toys','bath','food','nap','pet','belly'], cafe:['pup','pet','trick'], park:['toys','fetch','tug','pet','belly','trick','potty'], shop:['wear','adopt','snacks','bags','treat','pet']};
 
 function nearPoop(){ return poops.findIndex(p => Math.hypot(p.x - me.x, p.y - me.y) < 80); }
 let menuKey = '';
@@ -177,7 +178,7 @@ function buttons(){
 }
 function draw_stats(){
   const bar = (l, v, c) => `<div class="bar"><span>${l}</span><i><em style="width:${v}%;background:${c}"></em></i></div>`;
-  $('stats').innerHTML = `<b></b> · 🪙 ${Math.floor(S.coins)}` + bar('Tummy', S.tummy, '#ff9f43') + bar('Happy', S.happy, '#ff6b8a') +
+  $('stats').innerHTML = `<b></b> · 🪙 ${Math.floor(S.coins)} · 🛍️ ${S.bags}` + bar('Tummy', S.tummy, '#ff9f43') + bar('Happy', S.happy, '#ff6b8a') +
     bar('Energy', S.energy, '#4aa8ff') + bar('Potty', S.potty, '#b07d48') + bar('Clean', S.clean, '#3ccfc0');
   $('stats').querySelector('b').textContent = S.name;
 }
