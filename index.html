@@ -112,8 +112,8 @@ const ACT = {
   bath:  ['🛁 Bath time', () => { if (ball) return; bath = 1; const p = PLACES[0]; pet.x = p.x + p.w/2; pet.y = p.y + p.h - 50; me.x = pet.x - 70; me.y = pet.y; me.face = 1; toast('Tap Scrub until ' + S.name + ' is sparkly!'); }],
   scrub: ['🧽 Scrub!', () => { bath++; S.clean = clamp(S.clean + 20); for (let i = 0; i < 6; i++) hearts.push({x:pet.x + Math.random()*60-30, y:pet.y - Math.random()*30, t:1.2, e:'🫧'});
     if (bath > 5) { bath = 0; S.clean = 100; trick = 1; change({happy: S.kind === 'cat' ? -6 : 10, coins:2}); toast(S.kind === 'cat' ? S.name + ' is clean but NOT happy about it. +2 coins' : 'Shake shake! Squeaky clean! +2 coins'); } else draw_stats(); }],
-  fetch: ['🎾 Throw ball', () => throwIt(['🎾','⚽','🏀'][balls++ % 3])],
-  tug:   ['🪢 Tug-of-war', () => { if (ball || tug) return; if (S.energy < 10) return toast(S.name + ' is too tired. Time for a nap.'); tug = 2.5; pet.x = me.x + 75*me.face; pet.y = me.y + 8; pet.face = -me.face; change({happy:12, energy:-8, tummy:-3}); toast('Grrr! ' + S.name + ' is pulling hard!'); }],
+  fetch: [() => S.own.includes('ball') ? '🎾 Throw ball' : '🔒 Throw ball', () => !S.own.includes('ball') ? toast('Buy a ball at the Pet Shop first!') : throwIt(['🎾','⚽','🏀'][balls++ % 3])],
+  tug:   [() => S.own.includes('rope') ? '🪢 Tug-of-war' : '🔒 Tug-of-war', () => { if (!S.own.includes('rope')) return toast('Buy a tug rope at the Pet Shop first!'); if (ball || tug) return; if (S.energy < 10) return toast(S.name + ' is too tired. Time for a nap.'); tug = 2.5; pet.x = me.x + 75*me.face; pet.y = me.y + 8; pet.face = -me.face; change({happy:12, energy:-8, tummy:-3}); toast('Grrr! ' + S.name + ' is pulling hard!'); }],
   belly: ['🐾 Belly rub', () => { change({happy:10}); love(8); trick = .8; toast(S.name + ' rolls over. Best day ever!'); }],
   treat: ['🦴 Treat (4)', () => { if (!pay(4)) return; change({tummy:15, happy:10, potty:8}); love(3); toast('Yum!'); }],
   wear:  ['👕 Dress up shop', () => { page = 'wear'; }],
@@ -130,6 +130,7 @@ const TOYS = [
 function playToy(e, name, how){
   if (ball || tug || toy) return;
   if (S.energy < 8) return toast(S.name + ' is too tired. Time for a nap.');
+  if ((name === 'Football' || name === 'Softball') && !S.own.includes('ball')) return toast('Buy a ball at the Pet Shop first!');
   box_open = false;
   if (how === 'throw') return throwIt(e);
   toy = {e, t:2.5, x:pet.x + 38*pet.face, y:pet.y}; trick = 1.6; change({happy:10, energy:-5}); love(3);
@@ -151,6 +152,10 @@ Object.entries(WEAR).forEach(([id,[e,name,price,slot]]) => ACT['wear_' + id] = [
   else { if (!S.own.includes(id)) { if (!pay(price)) return; S.own.push(id); change({happy:12}); love(6); } S.wear[slot] = id; toast(S.name + ' looks amazing!'); }
   save();
 }]);
+[['ball','🎾','Ball',10],['rope','🪢','Tug rope',15]].forEach(([id,e,name,price]) => ACT['buy_' + id] = [() => e + ' ' + name + (S.own.includes(id) ? ' (yours)' : ' 🪙' + price), () => {
+  if (S.own.includes(id)) return toast('You already have the ' + name.toLowerCase() + '!');
+  if (!pay(price)) return; S.own.push(id); save(); toast('You got a ' + name.toLowerCase() + '!');
+}]);
 const ADOPT = 50;
 Object.entries(PETS).forEach(([k,[e,label,def]]) => ACT['pet_' + k] = [() => { const mine = S.pets.find(x => x.kind === k); return e + ' ' + (mine ? mine.name + (S.kind === k ? ' ✓' : '') : label + ' 🪙' + ADOPT); }, () => {
   if (S.kind === k) return toast(S.name + ' is already with you!');
@@ -162,7 +167,7 @@ Object.entries(PETS).forEach(([k,[e,label,def]]) => ACT['pet_' + k] = [() => { c
   ACT['snack' + i] = [e + ' ' + name + ' 🪙' + price, () => { if (!pay(price)) return; change({tummy, happy, potty:8}); love(4); toast(S.name + ' gobbles the ' + name.toLowerCase() + '!'); }]);
 let page = '';
 const PAGES = {wear:Object.keys(WEAR).map(i => 'wear_' + i), adopt:Object.keys(PETS).map(k => 'pet_' + k), snacks:[0,1,2,3,4].map(i => 'snack' + i)};
-const MENU = {'':['toys','fetch','pet','tug','trick','potty'], home:['toys','bath','food','nap','pet','belly'], cafe:['pup','pet','trick'], park:['toys','fetch','tug','pet','belly','trick','potty'], shop:['wear','adopt','snacks','bags','treat','pet']};
+const MENU = {'':['toys','fetch','pet','tug','trick','potty'], home:['toys','bath','food','nap','pet','belly'], cafe:['pup','pet','trick'], park:['toys','fetch','tug','pet','belly','trick','potty'], shop:['wear','adopt','snacks','buy_ball','buy_rope','bags','treat','pet']};
 
 function nearPoop(){ return poops.findIndex(p => Math.hypot(p.x - me.x, p.y - me.y) < 80); }
 let menuKey = '';
